@@ -1,0 +1,7 @@
+{
+  "name": "oddtree-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OddTree — Telegram Bot & Mini App where friends take your custom quiz and hang ornaments on your Christmas tree."
+}
