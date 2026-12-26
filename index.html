@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OddTree — Christmas Quiz Tree</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-top: #071224;
+      --bg-mid: #0d223d;
+      --bg-bot: #15314b;
+      --gold: #ffd466;
+      --gold-soft: rgba(255, 212, 102, 0.25);
+      --crimson: #e14b5a;
+      --pine-dark: #0e4632;
+      --pine-mid: #166544;
+      --pine-light: #1f8358;
+      --glass: rgba(255, 255, 255, 0.09);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text: #f7fbff;
+      --muted: #b6cbe0;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%);
+      overflow-x: hidden;
+    }
+
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .app {
+      position: relative;
+      z-index: 2;
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 14px 14px 92px;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #1b7851, #0c4430);
+      border: 1px solid rgba(255,212,102,0.45);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(5, 13, 28, 0.52);
+      border: 1px solid var(--glass-border);
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(255,212,102,0.22), rgba(255,255,255,0.12));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255,212,102,0.35);
+    }
+
+    /* Tree Stage */
+    .tree-stage {
+      position: relative;
+      border-radius: 24px;
+      padding: 8px 6px 0;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(255, 224, 130, 0.16), transparent 55%),
+        radial-gradient(circle at 50% 80%, rgba(31, 131, 88, 0.18), transparent 60%),
+        rgba(8, 22, 42, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+
+    .tree-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 440px;
+      margin: 0 auto;
+      overflow: visible;
+    }
+
+    /* Topper pulse */
+    .star-glow {
+      transform-origin: 180px 38px;
+      animation: starPulse 2.8s ease-in-out infinite;
+    }
+
+    @keyframes starPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 6px #ffd466); }
+      50% { transform: scale(1.09); filter: drop-shadow(0 0 16px #ffeb99); }
+    }
+
+    /* Fairy lights twinkle */
+    .light-bulb {
+      animation: twinkle 1.9s ease-in-out infinite;
+    }
+    .light-bulb.delay-1 { animation-delay: 0.45s; }
+    .light-bulb.delay-2 { animation-delay: 0.9s; }
+    .light-bulb.delay-3 { animation-delay: 1.35s; }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+
+    /* Ornaments swaying */
+    .ornament-node {
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+    .ornament-sway {
+      transform-box: fill-box;
+      transform-origin: 50% 0%;
+      animation: sway 3.8s ease-in-out infinite;
+    }
+    .ornament-node:hover .ornament-sway,
+    .ornament-node:active .ornament-sway {
+      animation-duration: 0.9s;
+      filter: drop-shadow(0 0 10px rgba(255,255,255,0.7));
+    }
+
+    @keyframes sway {
+      0%, 100% { transform: rotate(-3.2deg); }
+      50% { transform: rotate(3.2deg); }
+    }
+
+    /* New ornament drop-in animation */
+    .ornament-drop {
+      animation: dropIn 1.15s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+    }
+    @keyframes dropIn {
+      0% { opacity: 0; transform: translateY(-90px) scale(0.35) rotate(-25deg); }
+      65% { opacity: 1; transform: translateY(8px) scale(1.18) rotate(8deg); }
+      100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+    }
+
+    /* Snow hill at bottom */
+    .snow-hill {
+      height: 22px;
+      margin: -10px -6px 0;
+      background: radial-gradient(ellipse at 50% 100%, #eaf4ff 0%, #c8dcf2 65%, transparent 72%);
+      opacity: 0.28;
+    }
+
+    /* Cards & Controls */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-top: 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      background: rgba(7, 18, 36, 0.48);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 18px;
+      color: var(--gold);
+    }
+
+    .stat span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ffd466, #f5a623);
+      color: #1f1400;
+      box-shadow: 0 8px 20px rgba(245, 166, 35, 0.28);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid var(--glass-border);
+    }
+
+    .btn-danger {
+      background: rgba(225, 75, 90, 0.2);
+      color: #ffb3ba;
+      border: 1px solid rgba(225, 75, 90, 0.35);
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    /* Ornament legend chips */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .legend-chip {
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(5, 13, 28, 0.45);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    /* Question items in creator */
+    .q-item {
+      background: rgba(6, 16, 32, 0.55);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 9px;
+    }
+    .q-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .q-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+      background: rgba(255,212,102,0.16);
+      color: var(--gold);
+    }
+    .q-tag.template {
+      background: rgba(114, 214, 180, 0.16);
+      color: #7fe5c2;
+    }
+    .q-prompt {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .q-opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .q-opt {
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.07);
+      color: var(--muted);
+    }
+    .q-opt.correct {
+      background: rgba(46, 204, 132, 0.22);
+      color: #8af5c2;
+      border: 1px solid rgba(46, 204, 132, 0.45);
+      font-weight: 600;
+    }
+
+    /* Quiz runner */
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ffd466, #ff8b66);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .quiz-option {
+      width: 100%;
+      text-align: left;
+      padding: 13px 14px;
+      margin-top: 9px;
+      border-radius: 13px;
+      border: 1px solid var(--glass-border);
+      background: rgba(8, 20, 38, 0.62);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .quiz-option.selected {
+      background: rgba(255, 212, 102, 0.22);
+      border-color: var(--gold);
+      color: #fff;
+      transform: translateX(3px);
+    }
+
+    /* Form inputs */
+    input[type="text"], textarea {
+      width: 100%;
+      border-radius: 11px;
+      border: 1px solid var(--glass-border);
+      background: rgba(5, 14, 28, 0.68);
+      color: #fff;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      outline: none;
+      font-family: inherit;
+    }
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--gold);
+    }
+
+    .opt-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .correct-radio {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 2px solid var(--muted);
+      background: transparent;
+      color: #0b2418;
+      font-size: 13px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .correct-radio.active {
+      border-color: #5ee6a8;
+      background: #5ee6a8;
+    }
+
+    /* Modal Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 8, 18, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 440px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #102542 0%, #0a182d 100%);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 22px;
+      padding: 18px 16px 20px;
+      box-shadow: 0 -10px 40px rgba(0,0,0,0.45);
+      animation: sheetUp 0.24s ease-out;
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(12, 28, 52, 0.96);
+      border: 1px solid var(--gold);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 90;
+      transition: all 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .cat-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 8px;
+    }
+    .cat-pill {
+      border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .cat-pill.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .hidden { display: none !important; }
+    .center { text-align: center; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <canvas id="snow-canvas"></canvas>
+
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge">🎄</div>
+        <div>
+          <h1 id="header-title">OddTree</h1>
+          <p id="header-subtitle">Quiz your friends · Fill your tree</p>
+        </div>
+      </div>
+      <div class="pill" id="mode-pill">Loading...</div>
+    </div>
+
+    <!-- Owner tabs -->
+    <div class="tabs hidden" id="owner-tabs">
+      <button class="tab-btn active" data-tab="tree">🎄 My Tree</button>
+      <button class="tab-btn" data-tab="edit">✏️ Edit Quiz (<span id="q-count-tab">0</span>)</button>
+    </div>
+
+    <!-- VIEW: Tree -->
+    <section id="view-tree">
+      <div class="tree-stage">
+        <svg id="tree-svg" class="tree-svg" viewBox="0 0 360 440" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bough1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#228b5e"/>
+              <stop offset="100%" stop-color="#0d4430"/>
+            </linearGradient>
+            <linearGradient id="bough2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1c7a52"/>
+              <stop offset="100%" stop-color="#0b3a29"/>
+            </linearGradient>
+            <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#4e301e"/>
+              <stop offset="50%" stop-color="#75492e"/>
+              <stop offset="100%" stop-color="#3e2415"/>
+            </linearGradient>
+            <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fff0a6"/>
+              <stop offset="55%" stop-color="#ffd466"/>
+              <stop offset="100%" stop-color="#d9911a"/>
+            </linearGradient>
+            <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(255,224,130,0.65)"/>
+              <stop offset="100%" stop-color="rgba(255,224,130,0)"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Star Halo -->
+          <circle cx="180" cy="40" r="44" fill="url(#halo)" />
+
+          <!-- Trunk -->
+          <rect x="158" y="346" width="44" height="58" rx="6" fill="url(#trunkGrad)" />
+
+          <!-- Layered Pine Boughs -->
+          <path d="M180 185 L52 362 Q180 392 308 362 Z" fill="url(#bough2)" />
+          <path d="M180 130 L74 294 Q180 322 286 294 Z" fill="url(#bough1)" />
+          <path d="M180 86 L98 222 Q180 246 262 222 Z" fill="url(#bough2)" />
+          <path d="M180 48 L124 148 Q180 166 236 148 Z" fill="url(#bough1)" />
+
+          <!-- Golden Garlands -->
+          <path d="M138 134 Q180 158 222 134" stroke="rgba(255,212,102,0.55)" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M112 204 Q180 240 248 204" stroke="rgba(255,212,102,0.52)" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <path d="M88 278 Q180 322 272 278" stroke="rgba(255,212,102,0.48)" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+          <path d="M64 348 Q180 396 296 348" stroke="rgba(255,212,102,0.44)" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+
+          <!-- Twinkling Fairy Lights -->
+          <g id="fairy-lights">
+            <circle class="light-bulb" cx="152" cy="144" r="3.5" fill="#ffd466"/>
+            <circle class="light-bulb delay-1" cx="180" cy="150" r="3.5" fill="#ff6b7a"/>
+            <circle class="light-bulb delay-2" cx="208" cy="144" r="3.5" fill="#7fe5ff"/>
+
+            <circle class="light-bulb delay-2" cx="128" cy="212" r="3.7" fill="#7fe5ff"/>
+            <circle class="light-bulb" cx="160" cy="224" r="3.7" fill="#ffd466"/>
+            <circle class="light-bulb delay-3" cx="198" cy="224" r="3.7" fill="#ff6b7a"/>
+            <circle class="light-bulb delay-1" cx="232" cy="212" r="3.7" fill="#9bf2b9"/>
+
+            <circle class="light-bulb delay-1" cx="104" cy="286" r="4" fill="#ff6b7a"/>
+            <circle class="light-bulb delay-3" cx="144" cy="300" r="4" fill="#7fe5ff"/>
+            <circle class="light-bulb" cx="182" cy="306" r="4" fill="#ffd466"/>
+            <circle class="light-bulb delay-2" cx="222" cy="298" r="4" fill="#9bf2b9"/>
+            <circle class="light-bulb delay-1" cx="256" cy="284" r="4" fill="#ffd466"/>
+
+            <circle class="light-bulb" cx="84" cy="356" r="4.1" fill="#9bf2b9"/>
+            <circle class="light-bulb delay-2" cx="132" cy="370" r="4.1" fill="#ff6b7a"/>
+            <circle class="light-bulb delay-1" cx="180" cy="376" r="4.1" fill="#7fe5ff"/>
+            <circle class="light-bulb delay-3" cx="230" cy="370" r="4.1" fill="#ffd466"/>
+            <circle class="light-bulb" cx="276" cy="356" r="4.1" fill="#ff6b7a"/>
+          </g>
+
+          <!-- Gift Boxes -->
+          <g>
+            <rect x="86" y="382" width="44" height="32" rx="4" fill="#d94555"/>
+            <rect x="105" y="382" width="6" height="32" fill="#ffd466"/>
+            <rect x="86" y="395" width="44" height="6" fill="#ffd466"/>
+
+            <rect x="226" y="378" width="48" height="36" rx="4" fill="#2c6eb8"/>
+            <rect x="247" y="378" width="6" height="36" fill="#e8f3ff"/>
+            <rect x="226" y="392" width="48" height="6" fill="#e8f3ff"/>
+
+            <rect x="196" y="392" width="34" height="26" rx="4" fill="#f0a830"/>
+            <rect x="210" y="392" width="6" height="26" fill="#fff2cc"/>
+          </g>
+
+          <!-- Topper Star -->
+          <g class="star-glow">
+            <polygon points="180,14 188,32 208,34 192,47 197,66 180,55 163,66 168,47 152,34 172,32" fill="url(#goldGrad)" stroke="#fff7d6" stroke-width="1"/>
+          </g>
+
+          <!-- Dynamic Ornaments Layer -->
+          <g id="ornaments-layer"></g>
+        </svg>
+        <div class="snow-hill"></div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat">
+          <strong id="stat-ornaments">0</strong>
+          <span>Ornaments</span>
+        </div>
+        <div class="stat">
+          <strong id="stat-questions">0</strong>
+          <span>Questions</span>
+        </div>
+        <div class="stat">
+          <strong id="stat-avg">—</strong>
+          <span>Avg Score</span>
+        </div>
+      </div>
+
+      <!-- Owner Action Card -->
+      <div class="card" id="owner-share-card">
+        <div style="font-size:13.5px; font-weight:600; margin-bottom:4px;">Invite friends to decorate your tree</div>
+        <div class="muted">Tap any hanging ornament above to see who left it and their score.</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-share">🔗 Share My Link</button>
+          <button class="btn btn-secondary" id="btn-goto-edit">✏️ Add Questions</button>
+        </div>
+        <div class="legend">
+          <span class="legend-chip">⭐ 90%+ Golden Star</span>
+          <span class="legend-chip">🔴 70%+ Glass Bauble</span>
+          <span class="legend-chip">❄️ 40%+ Snowflake</span>
+          <span class="legend-chip">🍬 &lt;40% Candy Cane</span>
+        </div>
+      </div>
+
+      <!-- Friend Action Card -->
+      <div class="card hidden" id="friend-cta-card">
+        <div style="font-size:14.5px; font-weight:700;" id="friend-cta-title">Decorate this tree!</div>
+        <div class="muted" style="margin-top:4px;" id="friend-cta-desc">
+          Take the quiz and earn a special ornament based on how well you know them.
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-start-quiz">✨ Take Quiz & Hang Ornament</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn btn-secondary" id="btn-make-my-own">🎄 Build My Own Tree</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Creator Quiz Builder -->
+    <section id="view-edit" class="hidden">
+      <div class="card" style="margin-top:0;">
+        <div style="font-size:14px; font-weight:700;">Build your quiz (max 20)</div>
+        <div class="muted" style="margin-top:3px;">Mix your own custom questions with ready-made packs.</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-open-custom">➕ Write Custom</button>
+          <button class="btn btn-secondary" id="btn-open-packs">🎁 Ready-Made Packs</button>
+        </div>
+      </div>
+      <div id="questions-list"></div>
+    </section>
+
+    <!-- VIEW: Friend Quiz Runner -->
+    <section id="view-quiz" class="hidden">
+      <div class="card" style="margin-top:0;">
+        <div class="progress-track">
+          <div class="progress-fill" id="quiz-progress" style="width:0%;"></div>
+        </div>
+        <div class="muted" id="quiz-step-label">Question 1 of 5</div>
+        <h2 style="font-size:18px; line-height:1.35; margin:8px 0 12px;" id="quiz-prompt"></h2>
+        <div id="quiz-options"></div>
+
+        <div id="quiz-message-box" class="hidden" style="margin-top:14px;">
+          <label class="muted" style="display:block; margin-bottom:6px;">Leave a tiny note on your ornament (optional)</label>
+          <input type="text" id="quiz-note-input" maxlength="100" placeholder="Merry Christmas! I definitely know you best 🎄" />
+        </div>
+
+        <div class="btn-row" style="margin-top:16px;">
+          <button class="btn btn-secondary" id="btn-quiz-cancel">← Back</button>
+          <button class="btn btn-primary" id="btn-quiz-next" disabled>Next →</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal: Custom Question -->
+  <div class="modal-backdrop" id="modal-custom">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>✍️ Write Custom Question</h3>
+        <button class="close-btn" data-close="modal-custom">×</button>
+      </div>
+      <label class="muted">Your question</label>
+      <textarea id="custom-prompt" rows="2" maxlength="180" placeholder="What would I order at a café at 9 AM?" style="margin-top:6px;"></textarea>
+      <div class="muted" style="margin-top:12px;">Options (tap the circle to mark your right answer):</div>
+      <div id="custom-options-wrap">
+        <div class="opt-input-row"><button class="correct-radio active" data-idx="0">✓</button><input type="text" class="custom-opt" placeholder="Option 1 (required)" maxlength="80"/></div>
+        <div class="opt-input-row"><button class="correct-radio" data-idx="1"></button><input type="text" class="custom-opt" placeholder="Option 2 (required)" maxlength="80"/></div>
+        <div class="opt-input-row"><button class="correct-radio" data-idx="2"></button><input type="text" class="custom-opt" placeholder="Option 3 (optional)" maxlength="80"/></div>
+        <div class="opt-input-row"><button class="correct-radio" data-idx="3"></button><input type="text" class="custom-opt" placeholder="Option 4 (optional)" maxlength="80"/></div>
+      </div>
+      <div class="btn-row" style="margin-top:16px;">
+        <button class="btn btn-primary" id="btn-save-custom">Add Question</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ready-Made Packs -->
+  <div class="modal-backdrop" id="modal-packs">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>🎁 Ready-Made Questions</h3>
+        <button class="close-btn" data-close="modal-packs">×</button>
+      </div>
+      <div class="cat-pills" id="pack-categories"></div>
+      <div id="pack-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Pick Correct Answer for Template -->
+  <div class="modal-backdrop" id="modal-pick-answer">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Pick YOUR right answer</h3>
+        <button class="close-btn" data-close="modal-pick-answer">×</button>
+      </div>
+      <p style="font-size:15px; font-weight:600; margin:4px 0 12px;" id="pick-answer-prompt"></p>
+      <div id="pick-answer-options"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Ornament Detail -->
+  <div class="modal-backdrop" id="modal-ornament">
+    <div class="modal-sheet center">
+      <div class="modal-header">
+        <span style="width:30px;"></span>
+        <h3 id="orn-modal-tier">Golden Star</h3>
+        <button class="close-btn" data-close="modal-ornament">×</button>
+      </div>
+      <div id="orn-modal-icon" style="font-size:58px; margin:4px 0 8px;">⭐</div>
+      <div style="font-size:18px; font-weight:700;" id="orn-modal-name">Alex</div>
+      <div class="pill" style="display:inline-block; margin-top:8px;" id="orn-modal-score">5/5 (100%)</div>
+      <p class="muted" id="orn-modal-msg" style="margin-top:12px; font-style:italic;"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const BOT_USERNAME = 'oddTREE_bot';
+
+    // 20 natural hanging coordinates on the SVG tree (x, y)
+    const BRANCH_SLOTS = [
+      [158, 112], [202, 114],
+      [142, 166], [180, 174], [218, 166],
+      [122, 232], [158, 244], [198, 246], [236, 232],
+      [100, 304], [138, 316], [176, 322], [216, 318], [254, 304],
+      [78, 356],  [120, 360], [160, 364], [200, 364], [240, 360], [282, 356]
+    ];
+
+    const TIER_META = {
+      golden_star: { label: 'Golden Star', emoji: '⭐', color: '#ffd466' },
+      bauble:      { label: 'Glass Bauble', emoji: '🔴', color: '#e84c5e' },
+      snowflake:   { label: 'Frosted Snowflake', emoji: '❄️', color: '#8de3ff' },
+      candy_cane:  { label: 'Candy Cane', emoji: '🍬', color: '#ff96a3' }
+    };
+
+    const DEMO_TEMPLATES = [
+      { id: 1, category: 'Favorites', prompt: 'What is my go-to comfort drink?', options: ['Hot chocolate', 'Iced coffee', 'Green tea', 'Soda'] },
+      { id: 2, category: 'Favorites', prompt: 'Which season do I love the most?', options: ['Spring', 'Summer', 'Autumn', 'Winter'] },
+      { id: 3, category: 'Favorites', prompt: 'My ideal Friday night is...', options: ['Movie night at home', 'Hanging out with friends', 'Gaming in bed', 'Going out to eat'] },
+      { id: 4, category: 'Habits', prompt: 'How quickly do I usually reply to texts?', options: ['Instantly', 'Within an hour', 'Hours later', 'I reply in my head'] },
+      { id: 5, category: 'Habits', prompt: 'How am I with morning alarms?', options: ['First ring', '2–3 snoozes', '5+ alarms', 'Wake up naturally'] },
+      { id: 6, category: 'Holiday Vibes', prompt: 'What is the best gift to get me?', options: ['Something cozy', 'Food / treats', 'Tech gadget', 'A surprise experience'] }
+    ];
+
+    const tg = window.Telegram?.WebApp || null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const state = {
+      demoMode: false,
+      isOwner: true,
+      tree: null,
+      questions: [],
+      ornaments: [],
+      templates: [],
+      selectedCategory: 'All',
+      customCorrectIdx: 0,
+      quizIndex: 0,
+      quizAnswers: [],
+      newlyAddedOrnamentId: null,
+      shareCodeFromUrl: null
+    };
+
+    // --- Helper: extract share code from Telegram start_param or URL ?tree=... ---
+    function detectShareCode() {
+      const startParam = tg?.initDataUnsafe?.start_param || '';
+      if (startParam.startsWith('tree_')) return startParam.slice(5);
+      const urlCode = new URLSearchParams(window.location.search).get('tree');
+      return urlCode || null;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': tg?.initData || '',
+        ...(options.headers || {})
+      };
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach(bd => {
+      bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+    });
+
+    // --- Snow + Celebration Sparkle Canvas ---
+    const snowCanvas = document.getElementById('snow-canvas');
+    const ctx = snowCanvas.getContext('2d');
+    let flakes = [];
+    let sparkles = [];
+
+    function resizeCanvas() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    for (let i = 0; i < 48; i++) {
+      flakes.push({
+        x: Math.random() * snowCanvas.width,
+        y: Math.random() * snowCanvas.height,
+        r: Math.random() * 2.2 + 0.8,
+        speed: Math.random() * 0.8 + 0.35,
+        drift: Math.random() * 0.6 - 0.3,
+        alpha: Math.random() * 0.55 + 0.25
+      });
+    }
+
+    function triggerBurst() {
+      const cx = snowCanvas.width / 2;
+      const cy = snowCanvas.height * 0.34;
+      const colors = ['#ffd466', '#ff6b7a', '#7fe5ff', '#9bf2b9', '#ffffff'];
+      for (let i = 0; i < 65; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5.2 + 1.8;
+        sparkles.push({
+          x: cx, y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          life: 1,
+          size: Math.random() * 4.5 + 2,
+          color: colors[i % colors.length]
+        });
+      }
+    }
+
+    function animateCanvas() {
+      ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      for (const f of flakes) {
+        f.y += f.speed;
+        f.x += f.drift + Math.sin(f.y * 0.015) * 0.25;
+        if (f.y > snowCanvas.height + 6) { f.y = -6; f.x = Math.random() * snowCanvas.width; }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(235, 245, 255, ${f.alpha})`;
+        ctx.fill();
+      }
+      sparkles = sparkles.filter(s => s.life > 0.02);
+      for (const s of sparkles) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.12;
+        s.life -= 0.018;
+        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animateCanvas);
+    }
+    animateCanvas();
+
+    // --- SVG Ornament Builder ---
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function renderTreeOrnaments() {
+      const layer = document.getElementById('ornaments-layer');
+      layer.innerHTML = '';
+
+      state.ornaments.forEach((orn, i) => {
+        const slotIdx = (typeof orn.branch_slot === 'number' ? orn.branch_slot : i) % BRANCH_SLOTS.length;
+        const [x, y] = BRANCH_SLOTS[slotIdx];
+
+        const outer = createSvgEl('g', {
+          class: 'ornament-node' + (state.newlyAddedOrnamentId === orn.id ? ' ornament-drop' : ''),
+          transform: `translate(${x}, ${y})`
+        });
+
+        const swayer = createSvgEl('g', {
+          class: 'ornament-sway',
+          style: `animation-delay: ${(i % 7) * 0.42}s`
+        });
+
+        // Hook string
+        swayer.appendChild(createSvgEl('line', {
+          x1: 0, y1: -8, x2: 0, y2: 2,
+          stroke: '#ffd466', 'stroke-width': 1.2, opacity: 0.9
+        }));
+
+        if (orn.ornament_tier === 'golden_star') {
+          swayer.appendChild(createSvgEl('polygon', {
+            points: '0,-2 4,7 13,8 6,14 8,23 0,18 -8,23 -6,14 -13,8 -4,7',
+            fill: '#ffd466', stroke: '#fff5c2', 'stroke-width': 1.2
+          }));
+        } else if (orn.ornament_tier === 'bauble') {
+          swayer.appendChild(createSvgEl('rect', { x: -3.5, y: 0, width: 7, height: 4, rx: 1, fill: '#ffd466' }));
+          swayer.appendChild(createSvgEl('circle', { cx: 0, cy: 14, r: 11.5, fill: '#e14b5a', stroke: '#ffb3ba', 'stroke-width': 1 }));
+          swayer.appendChild(createSvgEl('circle', { cx: -3.8, cy: 10, r: 3.1, fill: 'rgba(255,255,255,0.45)' }));
+        } else if (orn.ornament_tier === 'snowflake') {
+          swayer.appendChild(createSvgEl('circle', { cx: 0, cy: 12, r: 10.5, fill: 'rgba(141,227,255,0.22)', stroke: '#8de3ff', 'stroke-width': 1.3 }));
+          swayer.appendChild(createSvgEl('line', { x1: 0, y1: 4, x2: 0, y2: 20, stroke: '#e8faff', 'stroke-width': 1.8 }));
+          swayer.appendChild(createSvgEl('line', { x1: -8, y1: 12, x2: 8, y2: 12, stroke: '#e8faff', 'stroke-width': 1.8 }));
+          swayer.appendChild(createSvgEl('line', { x1: -5.5, y1: 6.5, x2: 5.5, y2: 17.5, stroke: '#e8faff', 'stroke-width': 1.4 }));
+          swayer.appendChild(createSvgEl('line', { x1: 5.5, y1: 6.5, x2: -5.5, y2: 17.5, stroke: '#e8faff', 'stroke-width': 1.4 }));
+        } else {
+          // Candy cane
+          swayer.appendChild(createSvgEl('path', {
+            d: 'M-4 6 A6 6 0 0 1 7 6 L7 22',
+            fill: 'none', stroke: '#fff', 'stroke-width': 5.2, 'stroke-linecap': 'round'
+          }));
+          swayer.appendChild(createSvgEl('path', {
+            d: 'M-4 6 A6 6 0 0 1 7 6 L7 22',
+            fill: 'none', stroke: '#e14b5a', 'stroke-width': 5.2, 'stroke-linecap': 'round', 'stroke-dasharray': '4 5'
+          }));
+        }
+
+        // Tiny name pill below ornament
+        const shortName = (orn.friend_name || 'Friend').split(' ')[0].slice(0, 7);
+        const label = createSvgEl('text', {
+          x: 0, y: 31,
+          'text-anchor': 'middle',
+          fill: '#f7fbff',
+          'font-size': '8.5',
+          'font-weight': '700',
+          style: 'text-shadow: 0 1px 3px rgba(0,0,0,0.9); pointer-events:none;'
+        });
+        label.textContent = shortName;
+        swayer.appendChild(label);
+
+        outer.appendChild(swayer);
+        outer.addEventListener('click', () => showOrnamentDetail(orn));
+        layer.appendChild(outer);
+      });
+
+      // Update stats
+      document.getElementById('stat-ornaments').textContent = state.ornaments.length;
+      document.getElementById('stat-questions').textContent = state.questions.length;
+      document.getElementById('q-count-tab').textContent = state.questions.length;
+
+      if (state.ornaments.length > 0) {
+        const avg = Math.round(
+          state.ornaments.reduce((acc, o) => acc + (o.score / Math.max(1, o.total_questions)) * 100, 0) /
+          state.ornaments.length
+        );
+        document.getElementById('stat-avg').textContent = `${avg}%`;
+      } else {
+        document.getElementById('stat-avg').textContent = '—';
+      }
+    }
+
+    function showOrnamentDetail(orn) {
+      const meta = TIER_META[orn.ornament_tier] || TIER_META.candy_cane;
+      const pct = Math.round((orn.score / Math.max(1, orn.total_questions)) * 100);
+      document.getElementById('orn-modal-tier').textContent = meta.label;
+      document.getElementById('orn-modal-icon').textContent = meta.emoji;
+      document.getElementById('orn-modal-name').textContent = orn.friend_name || 'Friend';
+      document.getElementById('orn-modal-score').textContent = `${orn.score}/${orn.total_questions} (${pct}%)`;
+      document.getElementById('orn-modal-msg').textContent = orn.message ? `"${orn.message}"` : 'No note left—just festive cheer!';
+      openModal('modal-ornament');
+    }
+
+    // --- Render Owner Questions List ---
+    function renderQuestionsList() {
+      const list = document.getElementById('questions-list');
+      if (state.questions.length === 0) {
+        list.innerHTML = `<div class="card center muted">No questions yet! Tap <b>Write Custom</b> or pick from <b>Ready-Made Packs</b> above.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.questions.map((q, idx) => `
+        <div class="q-item">
+          <div class="q-head">
+            <div>
+              <span class="q-tag ${q.is_custom ? '' : 'template'}">${q.is_custom ? 'Custom' : 'Ready-made'} · #${idx + 1}</span>
+              <p class="q-prompt">${escapeHtml(q.prompt)}</p>
+            </div>
+            <button class="btn-danger" data-del="${q.id}">Delete</button>
+          </div>
+          <div class="q-opts">
+            ${(q.options || []).map((opt, oi) => `
+              <span class="q-opt ${oi === q.correct_index ? 'correct' : ''}">${oi === q.correct_index ? '✓ ' : ''}${escapeHtml(opt)}</span>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', () => deleteQuestion(btn.dataset.del));
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // --- Tabs ---
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.getElementById('view-tree').classList.toggle('hidden', tab !== 'tree');
+      document.getElementById('view-edit').classList.toggle('hidden', tab !== 'edit');
+      document.getElementById('view-quiz').classList.add('hidden');
+      if (tab === 'edit') renderQuestionsList();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById('btn-goto-edit').addEventListener('click', () => switchTab('edit'));
+
+    // --- Share Link ---
+    document.getElementById('btn-share').addEventListener('click', async () => {
+      if (state.questions.length === 0) {
+        showToast('Add at least 1 question before sharing!');
+        switchTab('edit');
+        return;
+      }
+      const link = `https://t.me/${BOT_USERNAME}?start=tree_${state.tree.share_code}`;
+      const shareText = `🎄 How well do you know me? Take my quiz and hang a special ornament on my Christmas tree!`;
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText)}`);
+      }
+      if (navigator.clipboard) {
+        try { await navigator.clipboard.writeText(link); showToast('Link copied! Share it with friends'); } catch {}
+      } else {
+        showToast('Ready to share!');
+      }
+    });
+
+    // --- Custom Question Modal ---
+    document.getElementById('btn-open-custom').addEventListener('click', () => {
+      document.getElementById('custom-prompt').value = '';
+      document.querySelectorAll('.custom-opt').forEach(i => i.value = '');
+      setCustomCorrectIdx(0);
+      openModal('modal-custom');
+    });
+
+    function setCustomCorrectIdx(idx) {
+      state.customCorrectIdx = idx;
+      document.querySelectorAll('#custom-options-wrap .correct-radio').forEach((r, i) => {
+        r.classList.toggle('active', i === idx);
+        r.textContent = i === idx ? '✓' : '';
+      });
+    }
+    document.querySelectorAll('#custom-options-wrap .correct-radio').forEach(r => {
+      r.addEventListener('click', () => setCustomCorrectIdx(Number(r.dataset.idx)));
+    });
+
+    document.getElementById('btn-save-custom').addEventListener('click', async () => {
+      const prompt = document.getElementById('custom-prompt').value.trim();
+      const rawOpts = Array.from(document.querySelectorAll('.custom-opt')).map(i => i.value.trim());
+      const nonEmpty = [];
+      let mappedCorrect = 0;
+      rawOpts.forEach((txt, i) => {
+        if (txt) {
+          if (i === state.customCorrectIdx) mappedCorrect = nonEmpty.length;
+          nonEmpty.push(txt);
+        }
+      });
+
+      if (!prompt) return showToast('Write a question first!');
+      if (nonEmpty.length < 2) return showToast('Add at least 2 options!');
+      if (!rawOpts[state.customCorrectIdx]) return showToast('Pick a filled option as the right answer!');
+
+      await addQuestion({ prompt, options: nonEmpty, correct_index: mappedCorrect, is_custom: true });
+      closeModal('modal-custom');
+    });
+
+    // --- Ready-Made Packs Modal ---
+    document.getElementById('btn-open-packs').addEventListener('click', async () => {
+      if (state.templates.length === 0) {
+        if (state.demoMode) {
+          state.templates = DEMO_TEMPLATES;
+        } else {
+          try {
+            const data = await apiFetch('/api/templates');
+            state.templates = data.templates || [];
+          } catch {
+            state.templates = DEMO_TEMPLATES;
+          }
+        }
+      }
+      renderPacks();
+      openModal('modal-packs');
+    });
+
+    function renderPacks() {
+      const cats = ['All', ...new Set(state.templates.map(t => t.category))];
+      const catEl = document.getElementById('pack-categories');
+      catEl.innerHTML = cats.map(c =>
+        `<button class="cat-pill ${state.selectedCategory === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+      ).join('');
+      catEl.querySelectorAll('[data-cat]').forEach(b => {
+        b.addEventListener('click', () => { state.selectedCategory = b.dataset.cat; renderPacks(); });
+      });
+
+      const filtered = state.selectedCategory === 'All'
+        ? state.templates
+        : state.templates.filter(t => t.category === state.selectedCategory);
+
+      const listEl = document.getElementById('pack-list');
+      listEl.innerHTML = filtered.map(t => `
+        <div class="q-item" style="cursor:pointer;" data-tid="${t.id}">
+          <span class="q-tag template">${escapeHtml(t.category)}</span>
+          <p class="q-prompt">${escapeHtml(t.prompt)}</p>
+          <div class="muted" style="margin-top:6px; font-size:11.5px;">Tap to pick your answer & add →</div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-tid]').forEach(card => {
+        card.addEventListener('click', () => {
+          const tpl = state.templates.find(x => String(x.id) === card.dataset.tid);
+          if (tpl) openPickAnswer(tpl);
+        });
+      });
+    }
+
+    function openPickAnswer(tpl) {
+      document.getElementById('pick-answer-prompt').textContent = tpl.prompt;
+      const wrap = document.getElementById('pick-answer-options');
+      wrap.innerHTML = tpl.options.map((opt, idx) =>
+        `<button class="quiz-option" data-oi="${idx}">${escapeHtml(opt)}</button>`
+      ).join('');
+      wrap.querySelectorAll('[data-oi]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          await addQuestion({
+            prompt: tpl.prompt,
+            options: tpl.options,
+            correct_index: Number(btn.dataset.oi),
+            is_custom: false
+          });
+          closeModal('modal-pick-answer');
+          closeModal('modal-packs');
+        });
+      });
+      openModal('modal-pick-answer');
+    }
+
+    async function addQuestion(payload) {
+      if (state.demoMode) {
+        state.questions.push({ ...payload, id: 'demo-' + Date.now() });
+        renderQuestionsList();
+        renderTreeOrnaments();
+        showToast('Question added (Preview Mode)!');
+        return;
+      }
+      try {
+        const res = await apiFetch('/api/questions', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        state.questions.push(res.question);
+        renderQuestionsList();
+        renderTreeOrnaments();
+        showToast('Question added! ✨');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function deleteQuestion(id) {
+      if (state.demoMode) {
+        state.questions = state.questions.filter(q => q.id !== id);
+        renderQuestionsList();
+        renderTreeOrnaments();
+        return;
+      }
+      try {
+        await apiFetch(`/api/questions?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+        state.questions = state.questions.filter(q => q.id !== id);
+        renderQuestionsList();
+        renderTreeOrnaments();
+        showToast('Question removed');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    // --- Friend Quiz Runner ---
+    document.getElementById('btn-start-quiz').addEventListener('click', () => {
+      if (state.questions.length === 0) return showToast('No questions on this tree yet!');
+      state.quizIndex = 0;
+      state.quizAnswers = [];
+      document.getElementById('quiz-note-input').value = '';
+      document.getElementById('view-tree').classList.add('hidden');
+      document.getElementById('view-quiz').classList.remove('hidden');
+      renderQuizStep();
+    });
+
+    document.getElementById('btn-quiz-cancel').addEventListener('click', () => {
+      document.getElementById('view-quiz').classList.add('hidden');
+      document.getElementById('view-tree').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-make-my-own').addEventListener('click', () => {
+      window.location.href = window.location.pathname;
+    });
+
+    function renderQuizStep() {
+      const q = state.questions[state.quizIndex];
+      const total = state.questions.length;
+      const pct = Math.round(((state.quizIndex) / total) * 100);
+      document.getElementById('quiz-progress').style.width = `${pct}%`;
+      document.getElementById('quiz-step-label').textContent = `Question ${state.quizIndex + 1} of ${total}`;
+      document.getElementById('quiz-prompt').textContent = q.prompt;
+
+      const isLast = state.quizIndex === total - 1;
+      document.getElementById('quiz-message-box').classList.toggle('hidden', !isLast);
+      const nextBtn = document.getElementById('btn-quiz-next');
+      nextBtn.textContent = isLast ? 'Hang My Ornament 🎄' : 'Next →';
+      nextBtn.disabled = true;
+
+      const optsWrap = document.getElementById('quiz-options');
+      optsWrap.innerHTML = q.options.map((opt, idx) =>
+        `<button class="quiz-option" data-qi="${idx}">${escapeHtml(opt)}</button>`
+      ).join('');
+
+      optsWrap.querySelectorAll('[data-qi]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          optsWrap.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          state.quizAnswers[state.quizIndex] = { question_id: q.id, selected_index: Number(btn.dataset.qi) };
+          nextBtn.disabled = false;
+        });
+      });
+    }
+
+    document.getElementById('btn-quiz-next').addEventListener('click', async () => {
+      const isLast = state.quizIndex === state.questions.length - 1;
+      if (!isLast) {
+        state.quizIndex += 1;
+        renderQuizStep();
+        return;
+      }
+
+      const nextBtn = document.getElementById('btn-quiz-next');
+      nextBtn.disabled = true;
+      nextBtn.textContent = 'Grading...';
+      const note = document.getElementById('quiz-note-input').value.trim();
+
+      try {
+        let result;
+        if (state.demoMode) {
+          let score = 0;
+          state.questions.forEach((q, idx) => {
+            if (state.quizAnswers[idx]?.selected_index === q.correct_index) score++;
+          });
+          const total = state.questions.length;
+          const pct = (score / total) * 100;
+          const tier = pct >= 90 ? 'golden_star' : pct >= 70 ? 'bauble' : pct >= 40 ? 'snowflake' : 'candy_cane';
+          result = {
+            score, total, tier,
+            ornament: {
+              id: 'demo-new-' + Date.now(),
+              friend_name: 'You',
+              score, total_questions: total,
+              ornament_tier: tier,
+              branch_slot: state.ornaments.length,
+              message: note || 'Happy Holidays!'
+            }
+          };
+        } else {
+          result = await apiFetch('/api/submit', {
+            method: 'POST',
+            body: JSON.stringify({
+              share_code: state.tree.share_code,
+              answers: state.quizAnswers,
+              message: note
+            })
+          });
+        }
+
+        const existingIdx = state.ornaments.findIndex(o => o.friend_telegram_id && o.friend_telegram_id === result.ornament.friend_telegram_id);
+        if (existingIdx >= 0) state.ornaments[existingIdx] = result.ornament;
+        else state.ornaments.push(result.ornament);
+
+        state.newlyAddedOrnamentId = result.ornament.id;
+        document.getElementById('view-quiz').classList.add('hidden');
+        document.getElementById('view-tree').classList.remove('hidden');
+        renderTreeOrnaments();
+        triggerBurst();
+        setTimeout(() => showOrnamentDetail(result.ornament), 1150);
+      } catch (err) {
+        showToast(err.message);
+        nextBtn.disabled = false;
+        nextBtn.textContent = 'Hang My Ornament 🎄';
+      }
+    });
+
+    // --- Boot ---
+    async function init() {
+      state.shareCodeFromUrl = detectShareCode();
+
+      // If opened outside Telegram, load cozy Demo Mode so the user can preview animations immediately
+      if (!tg || !tg.initData) {
+        state.demoMode = true;
+        state.isOwner = true;
+        state.tree = { owner_name: 'Demo', share_code: 'demo123' };
+        state.questions = [
+          { id: 'd1', prompt: 'What is my go-to winter drink?', options: ['Hot chocolate', 'Iced coffee', 'Chai latte', 'Mint tea'], correct_index: 0, is_custom: true },
+          { id: 'd2', prompt: 'How am I with morning alarms?', options: ['Up instantly', '2–3 snoozes', '5+ alarms', 'Wake naturally'], correct_index: 2, is_custom: false }
+        ];
+        state.ornaments = [
+          { id: 'o1', friend_name: 'Mina', score: 5, total_questions: 5, ornament_tier: 'golden_star', branch_slot: 0, message: 'Bestie status unlocked!' },
+          { id: 'o2', friend_name: 'Alex', score: 4, total_questions: 5, ornament_tier: 'bauble', branch_slot: 3, message: 'Almost aced it 🎄' },
+          { id: 'o3', friend_name: 'Sam', score: 3, total_questions: 5, ornament_tier: 'snowflake', branch_slot: 6, message: 'Next year I get 5/5!' },
+          { id: 'o4', friend_name: 'Leo', score: 1, total_questions: 5, ornament_tier: 'candy_cane', branch_slot: 10, message: 'I guessed every single one 😂' }
+        ];
+        document.getElementById('mode-pill').textContent = 'Preview Mode';
+        document.getElementById('owner-tabs').classList.remove('hidden');
+        document.getElementById('owner-share-card').classList.remove('hidden');
+        renderTreeOrnaments();
+        return;
+      }
+
+      try {
+        const query = state.shareCodeFromUrl ? `?code=${encodeURIComponent(state.shareCodeFromUrl)}` : '';
+        const data = await apiFetch(`/api/tree${query}`);
+        state.tree = data.tree;
+        state.isOwner = data.isOwner;
+        state.questions = data.questions || [];
+        state.ornaments = data.ornaments || [];
+
+        if (state.isOwner) {
+          document.getElementById('header-title').textContent = 'My OddTree';
+          document.getElementById('mode-pill').textContent = 'Owner';
+          document.getElementById('owner-tabs').classList.remove('hidden');
+          document.getElementById('owner-share-card').classList.remove('hidden');
+          document.getElementById('friend-cta-card').classList.add('hidden');
+        } else {
+          document.getElementById('header-title').textContent = `${state.tree.owner_name}'s Tree`;
+          document.getElementById('header-subtitle').textContent = 'Take the quiz · Hang your ornament';
+          document.getElementById('mode-pill').textContent = 'Guest';
+          document.getElementById('owner-tabs').classList.add('hidden');
+          document.getElementById('owner-share-card').classList.add('hidden');
+          document.getElementById('friend-cta-card').classList.remove('hidden');
+          if (data.myOrnament) {
+            document.getElementById('friend-cta-title').textContent = `Your ornament is on ${state.tree.owner_name}'s tree!`;
+            document.getElementById('btn-start-quiz').textContent = '🔁 Retake Quiz to Upgrade';
+          }
+        }
+        renderTreeOrnaments();
+      } catch (err) {
+        document.getElementById('mode-pill').textContent = 'Error';
+        showToast(err.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
